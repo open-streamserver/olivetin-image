@@ -1,0 +1,13 @@
+# OliveTin at https://<server domain>/olivetin/
+# Import this file in the site block of the server domain.
+# The subpath must match the one built into the image (default /olivetin/).
+
+handle /olivetin {
+	redir * /olivetin/ 308
+}
+
+handle_path /olivetin/* {
+	# Protect the web interface, e.g. with forward_auth to an identity provider.
+	# forward_auth ...
+	reverse_proxy 127.0.0.1:1337
+}

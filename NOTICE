@@ -1,0 +1,53 @@
+olivetin-image
+https://github.com/open-streamserver/olivetin-image
+
+The files of this repository (Dockerfile, scripts, workflows, documentation) are
+licensed under the MIT License, see LICENSE. Exception: the files in patches/ are
+changes to OliveTin and are licensed under the GNU Affero General Public License
+version 3 like OliveTin itself, see licenses/OliveTin.txt.
+
+The container image built from them consists of
+  - the official OliveTin image of the same version (ghcr.io/olivetin/olivetin),
+    unchanged except for the web interface in /var/www/olivetin/. OliveTin is
+    licensed under the AGPL-3.0. The image also contains Fedora packages and the
+    Docker CLI with its Compose plugin, each under its own license, among them
+    GPL-2.0, GPL-3.0, LGPL, MIT, BSD and Apache-2.0.
+  - the web interface of OliveTin, rebuilt from the source code of the same
+    version with the patches in patches/ (AGPL-3.0). It contains npm packages
+    under the MIT, Apache-2.0, BSD, ISC and AGPL-3.0 (femtocrank) licenses.
+The MIT License of this repository does not apply to these programs.
+
+License texts in the image
+  OliveTin                 /usr/share/doc/olivetin-image/licenses/OliveTin.txt
+  npm packages of the      /usr/share/doc/olivetin-image/webui-licenses.md
+  web interface
+  Fedora packages          /usr/share/licenses/<package>/
+  This repository          /usr/share/doc/olivetin-image/LICENSE, NOTICE
+
+Source code
+  /usr/share/doc/olivetin-image/source/ contains the complete, unmodified source
+  code of the OliveTin version in the image (olivetin-<version>.tar.xz) and the
+  patches applied to its web interface (patches/). The OliveTin server in the
+  image is built by the OliveTin project from this source code; its Go modules
+  are listed in service/go.mod of the archive.
+
+  /usr/share/doc/olivetin-image/sources.tsv lists every component of the image
+  with its exact version and the address of the corresponding source code. If a
+  source is not available there, open an issue:
+  https://github.com/open-streamserver/olivetin-image/issues
+
+Changes to third-party programs
+  - The web interface of OliveTin is built with a fixed subpath (default
+    /olivetin/): patches/0001-base-path.patch changes the API address, the router
+    base, <base href> and the paths to themes and custom-webui. The bundled web
+    interface of the official image is removed and replaced by this build.
+  The Dockerfile and the scripts contain the exact commands.
+
+Trademarks
+  OliveTin is the name of the OliveTin project by James Read. Fedora is a
+  trademark of Red Hat, LLC. Docker is a trademark of Docker, Inc. All other
+  trademarks belong to their respective owners.
+
+  This is an independent community project. It is not affiliated with, endorsed
+  by or sponsored by the OliveTin project or any of these companies. Official
+  OliveTin images are available at https://github.com/OliveTin/OliveTin.

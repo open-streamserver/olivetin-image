@@ -1,0 +1,10 @@
+*
+!LICENSE
+!NOTICE
+!licenses
+!patches
+!scripts/write-sources.sh
+!src
+src/frontend/node_modules
+src/frontend/dist
+!webui

@@ -1,0 +1,109 @@
+Serve the web interface below a fixed subpath (default /olivetin/)
+
+OliveTin 3k does not support subpaths: the API address, the router base, <base href>
+and the paths to the themes and to custom-webui are hard-coded to "/". This patch builds
+all of these paths from import.meta.env.BASE_URL. Vite sets the value from --base at build
+time (in the Dockerfile from OLIVETIN_BASE_PATH). Without --base, BASE_URL is "/" and
+everything behaves like the original.
+
+Changed places:
+  frontend/index.html                          <base href> from %BASE_URL%
+  frontend/main.js                             API address, custom.js
+  frontend/resources/vue/App.vue               custom.js
+  frontend/resources/vue/router.js             createWebHistory(BASE_URL)
+  frontend/resources/vue/utils/themeLoader.js  theme.css, custom-webui/themes/...
+  frontend/resources/vue/views/LoginView.vue   /oauth/login
+
+router.push(...), <router-link to="/..."> and the paths in searchIndex.js are relative to
+the router base and need no change. "vite build --base" takes care of the assets and the
+logos in index.html.
+
+diff --git a/frontend/index.html b/frontend/index.html
+index 8cf7158..351ad6a 100644
+--- a/frontend/index.html
++++ b/frontend/index.html
+@@ -14,7 +14,7 @@
+ 		<link rel = "apple-touch-icon" sizes="120x120" href="OliveTinLogo-120px.png" />
+ 		<link rel = "apple-touch-icon" sizes="180x180" href="OliveTinLogo-180px.png" />
+ 
+-		<base href = "/" />
++		<base href = "%BASE_URL%" />
+ 	</head>
+ 
+ 	<body>
+diff --git a/frontend/main.js b/frontend/main.js
+index cbf1a76..ddf28ce 100644
+--- a/frontend/main.js
++++ b/frontend/main.js
+@@ -23,7 +23,7 @@ import { applyThemeStyles, getStoredThemePreference } from './resources/vue/util
+ 
+ async function initClient () {
+   const transport = createConnectTransport({
+-    baseUrl: window.location.protocol + '//' + window.location.host + '/api/'
++    baseUrl: window.location.protocol + '//' + window.location.host + import.meta.env.BASE_URL + 'api/'
+   })
+   const locale = getSelectedLocale()
+ 
+@@ -36,7 +36,7 @@ async function initClient () {
+ 
+   if (window.initResponse.enableCustomJs) {
+     const script = document.createElement('script')
+-    script.src = '/custom-webui/custom.js'
++    script.src = import.meta.env.BASE_URL + 'custom-webui/custom.js'
+     script.async = true
+     script.id = 'olivetin-custom-js'
+     document.head.appendChild(script)
+diff --git a/frontend/resources/vue/App.vue b/frontend/resources/vue/App.vue
+index 81c29c2..80b765b 100644
+--- a/frontend/resources/vue/App.vue
++++ b/frontend/resources/vue/App.vue
+@@ -602,7 +602,7 @@ function loadCustomJsIfEnabled () {
+     return
+   }
+   const script = document.createElement('script')
+-  script.src = '/custom-webui/custom.js'
++  script.src = import.meta.env.BASE_URL + 'custom-webui/custom.js'
+   script.async = true
+   script.id = 'olivetin-custom-js'
+   document.head.appendChild(script)
+diff --git a/frontend/resources/vue/router.js b/frontend/resources/vue/router.js
+index 4fb721a..9839f5c 100644
+--- a/frontend/resources/vue/router.js
++++ b/frontend/resources/vue/router.js
+@@ -151,7 +151,7 @@ const routes = [
+ 
+ // Create router instance
+ const router = createRouter({
+-  history: createWebHistory(),
++  history: createWebHistory(import.meta.env.BASE_URL),
+   routes,
+   scrollBehavior (to, from, savedPosition) {
+     if (savedPosition) {
+diff --git a/frontend/resources/vue/utils/themeLoader.js b/frontend/resources/vue/utils/themeLoader.js
+index 063f211..fad1e2b 100644
+--- a/frontend/resources/vue/utils/themeLoader.js
++++ b/frontend/resources/vue/utils/themeLoader.js
+@@ -11,8 +11,8 @@ export async function applyThemeStyles (themePreference = '') {
+   }
+ 
+   const themeUrl = themePreference && themePreference !== ''
+-    ? `/custom-webui/themes/${encodeURIComponent(themePreference)}/theme.css`
+-    : '/theme.css'
++    ? `${import.meta.env.BASE_URL}custom-webui/themes/${encodeURIComponent(themePreference)}/theme.css`
++    : import.meta.env.BASE_URL + 'theme.css'
+ 
+   const response = await fetch(themeUrl, {
+     cache: 'no-store',
+diff --git a/frontend/resources/vue/views/LoginView.vue b/frontend/resources/vue/views/LoginView.vue
+index 8310fd2..477644d 100644
+--- a/frontend/resources/vue/views/LoginView.vue
++++ b/frontend/resources/vue/views/LoginView.vue
+@@ -196,7 +196,7 @@ function loginWithOAuth (provider) {
+   }
+ 
+   const providerKey = encodeURIComponent(provider.key)
+-  window.location.href = `/oauth/login?provider=${providerKey}`
++  window.location.href = `${import.meta.env.BASE_URL}oauth/login?provider=${providerKey}`
+ }
+ 
+ onMounted(() => {

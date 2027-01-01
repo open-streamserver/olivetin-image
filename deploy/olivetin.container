@@ -1,0 +1,36 @@
+# Podman Quadlet for OliveTin
+# Place it on the server at /etc/containers/systemd/olivetin.container
+#
+# Persistent data is stored below /srv/olivetin (adjust if necessary):
+#   /srv/olivetin/config/config.yaml   actions and settings of OliveTin
+#
+# Documentation: docs/en/administrator.md, docs/de/administrator.md
+
+[Unit]
+Description=OliveTin (web interface below /olivetin/)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=olivetin
+Image=ghcr.io/open-streamserver/olivetin-image:latest
+AutoUpdate=registry
+
+# Published locally only. The reverse proxy handles TLS, the login and access from
+# outside (IPv4+IPv6).
+PublishPort=127.0.0.1:1337:1337
+
+# OliveTin runs as UID 1000 in the container and must be able to read the folder.
+Volume=/srv/olivetin/config:/config:Z
+
+HealthCmd=curl -fsS http://127.0.0.1:1337/readyz
+HealthInterval=30s
+HealthStartPeriod=20s
+
+[Service]
+ExecStartPre=/usr/bin/install -d -m 0750 -o 1000 -g 1000 /srv/olivetin/config
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target default.target

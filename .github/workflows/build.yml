@@ -1,0 +1,242 @@
+name: Build image
+
+# Builds OliveTin with the web interface below a fixed subpath (/olivetin/), tests the image
+# and publishes it only if something has changed:
+#   <version>  e.g. 3000.24.3
+#   latest     only when the newest OliveTin version was built
+# Every new digest restarts containers that update automatically, so the workflow compares
+# the labels of the published image first.
+
+on:
+  schedule:
+    - cron: '29 4 * * *'
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Build even if nothing has changed
+        type: boolean
+        default: false
+      upstream_tag:
+        description: 'OliveTin version to build, e.g. 3000.24.3 (empty = newest)'
+        default: ''
+  push:
+    branches: [main]
+    paths:
+      - .dockerignore
+      - .github/workflows/build.yml
+      - Dockerfile
+      - LICENSE
+      - NOTICE
+      - licenses/**
+      - patches/**
+      - scripts/**
+      - webui/**
+  pull_request:
+    paths:
+      - .dockerignore
+      - .github/workflows/build.yml
+      - Dockerfile
+      - LICENSE
+      - NOTICE
+      - licenses/**
+      - patches/**
+      - scripts/**
+      - webui/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  UPSTREAM_REPO: https://github.com/OliveTin/OliveTin.git
+  BASE_REPO: ghcr.io/olivetin/olivetin
+  CANDIDATE: candidate:latest
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write       # push the image
+      id-token: write       # sign the attestation
+      attestations: write   # store the attestation
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check scripts
+        run: shellcheck scripts/*.sh
+
+      - name: Log in to the registry
+        if: github.event_name != 'pull_request'
+        env:
+          TOKEN: ${{ github.token }}
+        run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+
+      # Release tags of OliveTin 3k look like 3000.24.3. Pre-releases and the older
+      # scheme (2024.08.14) are ignored, the patches apply to 3k only.
+      - name: Select OliveTin version
+        id: upstream
+        env:
+          REQUESTED: ${{ inputs.upstream_tag }}
+        run: |
+          mapfile -t TAGS < <(git ls-remote --tags --refs "$UPSTREAM_REPO" |
+            sed 's#.*refs/tags/##' | grep -E '^[3-9][0-9]{3}\.[0-9]+\.[0-9]+$' | sort -V)
+          [ "${#TAGS[@]}" -gt 0 ] || { echo "::error::No release tags found in $UPSTREAM_REPO"; exit 1; }
+          NEWEST=${TAGS[-1]}
+          TAG=${REQUESTED:-$NEWEST}
+          printf '%s\n' "${TAGS[@]}" | grep -qxF "$TAG" ||
+            { echo "::error::OliveTin version $TAG not found. Newest: ${TAGS[*]: -5}"; exit 1; }
+          # Annotated tags: the commit is the peeled ref (^{})
+          COMMIT=$(git ls-remote "$UPSTREAM_REPO" "refs/tags/$TAG" "refs/tags/$TAG^{}" |
+            sort -k2 | tail -n1 | cut -f1)
+          [[ $COMMIT =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Commit of $TAG not found"; exit 1; }
+          LATEST=false
+          [ "$TAG" = "$NEWEST" ] && LATEST=true
+          {
+            echo "tag=$TAG"
+            echo "commit=$COMMIT"
+            echo "latest=$LATEST"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      # Upstream publishes the official image some time after the tag. Until then there
+      # is nothing to build; the next run tries again.
+      - name: Get digest of the base image
+        id: base
+        env:
+          TAG: ${{ steps.upstream.outputs.tag }}
+        run: |
+          BASE_IMAGE=$BASE_REPO:$TAG
+          if DIGEST=$(skopeo inspect --no-tags "docker://$BASE_IMAGE" | jq -er .Digest); then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$BASE_IMAGE is not published yet."
+            DIGEST=
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+          {
+            echo "image=$BASE_IMAGE"
+            echo "digest=$DIGEST"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      # Everything that triggers a new build is stored as a label in the image.
+      - name: Compare with the published image
+        id: compare
+        env:
+          TAG: ${{ steps.upstream.outputs.tag }}
+          COMMIT: ${{ steps.upstream.outputs.commit }}
+          BASE_DIGEST: ${{ steps.base.outputs.digest }}
+          AVAILABLE: ${{ steps.base.outputs.available }}
+          REBUILD: ${{ inputs.rebuild }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$AVAILABLE" != true ]; then
+            if [ "$REBUILD" = true ] || [ "$EVENT" = pull_request ]; then
+              echo "::error::The base image for OliveTin $TAG is not published yet."
+              exit 1
+            fi
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          RECIPE=$(find .dockerignore Dockerfile LICENSE NOTICE licenses patches scripts webui \
+            -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+          jq -n --arg recipe "$RECIPE" '
+            "io.github.open-streamserver." as $p | {
+              "org.opencontainers.image.base.digest": env.BASE_DIGEST,
+              ($p + "olivetin.version"): env.TAG,
+              ($p + "olivetin.commit"): env.COMMIT,
+              ($p + "recipe.sha256"): $recipe
+            }' > "$RUNNER_TEMP/labels.json"
+
+          # Compared with the image of the same version: a build of an older version
+          # does not touch latest.
+          CURRENT="$RUNNER_TEMP/current.json"
+          skopeo inspect --config "docker://$IMAGE:$TAG" > "$CURRENT" || echo '{}' > "$CURRENT"
+
+          DIFF=$(jq -r --slurpfile current "$CURRENT" '
+            ($current[0].config.Labels // {}) as $old
+            | to_entries[] | select($old[.key] != .value)
+            | "\(.key): \($old[.key] // "-") -> \(.value)"' "$RUNNER_TEMP/labels.json")
+
+          if [ -n "$DIFF" ] || [ "$REBUILD" = true ]; then
+            echo "${DIFF:-Rebuild requested.}"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "The published image is up to date."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Get and patch the sources
+        if: steps.compare.outputs.changed == 'true' || github.event_name == 'pull_request'
+        env:
+          TAG: ${{ steps.upstream.outputs.tag }}
+          COMMIT: ${{ steps.upstream.outputs.commit }}
+        run: bash scripts/fetch-source.sh "$TAG" "$COMMIT"
+
+      - name: Build
+        if: steps.compare.outputs.changed == 'true' || github.event_name == 'pull_request'
+        env:
+          TAG: ${{ steps.upstream.outputs.tag }}
+          BASE_IMAGE: ${{ steps.base.outputs.image }}
+          BASE_DIGEST: ${{ steps.base.outputs.digest }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          mapfile -t LABELS < <(jq -r 'to_entries[] | "--label", "\(.key)=\(.value)"' "$RUNNER_TEMP/labels.json")
+          docker buildx build --pull --load --provenance=false \
+            --build-arg OLIVETIN_IMAGE="$BASE_IMAGE@$BASE_DIGEST" \
+            "${LABELS[@]}" \
+            --label "org.opencontainers.image.title=olivetin-image" \
+            --label "org.opencontainers.image.description=OliveTin $TAG with the web interface below a fixed subpath" \
+            --label "org.opencontainers.image.source=$REPO_URL" \
+            --label "org.opencontainers.image.url=$REPO_URL" \
+            --label "org.opencontainers.image.base.name=$BASE_IMAGE" \
+            --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$TAG" \
+            -t "$CANDIDATE" \
+            .
+          docker image ls "$CANDIDATE"
+
+      - name: Test
+        if: steps.compare.outputs.changed == 'true' || github.event_name == 'pull_request'
+        run: bash scripts/test-image.sh "$CANDIDATE"
+
+      - name: Push
+        id: push
+        if: steps.compare.outputs.changed == 'true' && github.event_name != 'pull_request'
+        env:
+          TAG: ${{ steps.upstream.outputs.tag }}
+          LATEST: ${{ steps.upstream.outputs.latest }}
+        run: |
+          TAGS=("$TAG")
+          [ "$LATEST" = true ] && TAGS+=(latest)
+          for T in "${TAGS[@]}"; do
+            docker tag "$CANDIDATE" "$IMAGE:$T"
+            for ATTEMPT in 1 2 3; do
+              docker push "$IMAGE:$T" && break
+              [ "$ATTEMPT" != 3 ] || { echo "::error::Push failed"; exit 1; }
+              sleep 30
+            done
+          done
+          DIGEST=$(skopeo inspect "docker://$IMAGE:$TAG" | jq -er .Digest)
+          echo "digest=$DIGEST" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Attest build provenance
+        if: steps.push.outputs.digest != ''
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
