@@ -96,7 +96,7 @@ dem Unterpfad. Absolute Pfade wie `/custom-webui/...` gehen daran vorbei.
   gebaut wurde. Prüfen lässt sie sich mit der [GitHub CLI](https://cli.github.com/):
 
   ```bash
-  gh attestation verify oci://ghcr.io/open-streamserver/olivetin-image:latest --repo open-streamserver/olivetin-image
+  gh attestation verify oci://ghcr.io/open-streamserver/olivetin:latest --repo open-streamserver/olivetin-image
   ```
 
 ## Fehlersuche
@@ -111,7 +111,7 @@ dem Unterpfad. Absolute Pfade wie `/custom-webui/...` gehen daran vorbei.
 Version und Unterpfad eines Images anzeigen:
 
 ```bash
-sudo podman image inspect ghcr.io/open-streamserver/olivetin-image:latest \
+sudo podman image inspect ghcr.io/open-streamserver/olivetin:latest \
   --format '{{ index .Labels "io.github.open-streamserver.olivetin.version" }} {{ index .Labels "io.github.open-streamserver.base-path" }}'
 ```
 

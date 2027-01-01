@@ -38,10 +38,10 @@ mit dessen eigenen Workflows, und GitHub nimmt diese von `GITHUB_TOKEN` nicht an
 Secrets sind nicht nötig: Der Workflow meldet sich mit dem automatisch bereitgestellten `GITHUB_TOKEN` an.
 
 1. Das Repository auf GitHub pushen. Der erste Push auf `main` startet den Workflow **Build image**.
-2. Nach dem ersten erfolgreichen Lauf das Paket öffentlich machen: Hauptseite der Organisation → **Packages** → `olivetin-image`
+2. Nach dem ersten erfolgreichen Lauf das Paket öffentlich machen: Hauptseite der Organisation → **Packages** → `olivetin`
    → **Package settings** → **Change visibility** → **Public**.
 
-Der Image-Name folgt dem Repository: `ghcr.io/<Besitzer>/<Repository>`.
+Das Image heißt `ghcr.io/<Besitzer>/olivetin` (`IMAGE` im Workflow).
 
 GitHub schaltet zeitgesteuerte Workflows in öffentlichen Repositorys nach 60 Tagen ohne Aktivität im Repository ab. Im Reiter
 **Actions** lassen sie sich wieder einschalten.
@@ -55,7 +55,7 @@ Der Workflow läuft täglich um 04:29 UTC, bei Änderungen am Rezept auf `main`,
    eingetragene. Vorabversionen und das ältere Versionsschema werden ignoriert.
 2. **Get digest of the base image**: `ghcr.io/olivetin/olivetin:<Version>`. OliveTin veröffentlicht es einige Zeit nach dem Tag.
    Bis dahin endet der Lauf ohne Build, der nächste Lauf versucht es wieder.
-3. **Compare with the published image**: Die Labels von `olivetin-image:<Version>` werden mit dem aktuellen Stand verglichen. Ohne
+3. **Compare with the published image**: Die Labels von `olivetin:<Version>` werden mit dem aktuellen Stand verglichen. Ohne
    Unterschied wird nichts gebaut, denn jeder neue Digest startet Container neu, die sich automatisch aktualisieren. `rebuild`
    erzwingt einen Build.
 4. **Get and patch the sources**: `scripts/fetch-source.sh` holt den Tag, prüft seinen Commit, legt den vollständigen Quellcode als
@@ -142,10 +142,10 @@ Standard `/olivetin/`.
 scripts/fetch-source.sh 3000.24.3
 
 # Das Basis-Image muss DIESELBE Version haben wie die Quellen: Server und Weboberfläche gehören zusammen.
-docker buildx build --load -t olivetin-image:test \
+docker buildx build --load -t olivetin:test \
   --build-arg OLIVETIN_IMAGE=ghcr.io/olivetin/olivetin:3000.24.3 .
 
-scripts/test-image.sh olivetin-image:test
+scripts/test-image.sh olivetin:test
 ```
 
 Mit Podman funktionieren `podman build` und für den Test das Paket `podman-docker` ebenso. `src/` legt `fetch-source.sh` an, es

@@ -38,7 +38,7 @@ Die Tabelle ist eine Übersicht. Maßgeblich sind die Lizenztexte im Image:
 Das Image enthält den vollständigen, unveränderten Quellcode seiner OliveTin-Version und die Patches für die Weboberfläche:
 
 ```bash
-docker create --name olivetin-source ghcr.io/open-streamserver/olivetin-image:latest
+docker create --name olivetin-source ghcr.io/open-streamserver/olivetin:latest
 docker cp olivetin-source:/usr/share/doc/olivetin-image/source ./olivetin-source
 docker rm olivetin-source
 ```
@@ -50,7 +50,7 @@ aus demselben Quellcode; seine Go-Module stehen in `service/go.mod`.
 Zusätzlich enthält das Image eine Liste aller Bestandteile mit genauer Version und der Adresse des zugehörigen Quellcodes:
 
 ```bash
-docker run --rm --entrypoint cat ghcr.io/open-streamserver/olivetin-image:latest \
+docker run --rm --entrypoint cat ghcr.io/open-streamserver/olivetin:latest \
   /usr/share/doc/olivetin-image/sources.tsv
 ```
 

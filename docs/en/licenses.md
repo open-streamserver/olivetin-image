@@ -38,7 +38,7 @@ This table is an overview. The license texts in the image are authoritative:
 The image contains the complete, unmodified source code of its OliveTin version and the patches applied to the web interface:
 
 ```bash
-docker create --name olivetin-source ghcr.io/open-streamserver/olivetin-image:latest
+docker create --name olivetin-source ghcr.io/open-streamserver/olivetin:latest
 docker cp olivetin-source:/usr/share/doc/olivetin-image/source ./olivetin-source
 docker rm olivetin-source
 ```
@@ -51,7 +51,7 @@ In addition, the image contains a list of all components with their exact versio
 code:
 
 ```bash
-docker run --rm --entrypoint cat ghcr.io/open-streamserver/olivetin-image:latest \
+docker run --rm --entrypoint cat ghcr.io/open-streamserver/olivetin:latest \
   /usr/share/doc/olivetin-image/sources.tsv
 ```
 

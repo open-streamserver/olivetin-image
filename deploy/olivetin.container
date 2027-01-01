@@ -13,7 +13,7 @@ After=network-online.target
 
 [Container]
 ContainerName=olivetin
-Image=ghcr.io/open-streamserver/olivetin-image:latest
+Image=ghcr.io/open-streamserver/olivetin:latest
 AutoUpdate=registry
 
 # Published locally only. The reverse proxy handles TLS, the login and access from

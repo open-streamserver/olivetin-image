@@ -19,7 +19,7 @@ handle_path /olivetin/* {
 
 | Image | Tags |
 |---|---|
-| `ghcr.io/open-streamserver/olivetin-image` | `latest`, `<OliveTin version>` (e.g. `3000.24.3`) |
+| `ghcr.io/open-streamserver/olivetin` | `latest`, `<OliveTin version>` (e.g. `3000.24.3`) |
 
 ## License / Lizenz
 

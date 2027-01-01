@@ -95,7 +95,7 @@ the subpath. Absolute paths such as `/custom-webui/...` bypass it.
   checked with the [GitHub CLI](https://cli.github.com/):
 
   ```bash
-  gh attestation verify oci://ghcr.io/open-streamserver/olivetin-image:latest --repo open-streamserver/olivetin-image
+  gh attestation verify oci://ghcr.io/open-streamserver/olivetin:latest --repo open-streamserver/olivetin-image
   ```
 
 ## Troubleshooting
@@ -110,7 +110,7 @@ the subpath. Absolute paths such as `/custom-webui/...` bypass it.
 Show the version and the subpath of an image:
 
 ```bash
-sudo podman image inspect ghcr.io/open-streamserver/olivetin-image:latest \
+sudo podman image inspect ghcr.io/open-streamserver/olivetin:latest \
   --format '{{ index .Labels "io.github.open-streamserver.olivetin.version" }} {{ index .Labels "io.github.open-streamserver.base-path" }}'
 ```
 

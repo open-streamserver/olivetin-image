@@ -22,7 +22,7 @@ reverse proxy removes the subpath before forwarding.
 
 ## Contents of the image
 
-The image is published at `ghcr.io/open-streamserver/olivetin-image` and can be pulled without signing in. It is built for
+The image is published at `ghcr.io/open-streamserver/olivetin` and can be pulled without signing in. It is built for
 `linux/amd64`.
 
 | Component | Details |

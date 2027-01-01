@@ -22,7 +22,7 @@ Wurzel: Der Reverse Proxy entfernt den Unterpfad vor dem Weiterleiten.
 
 ## Inhalt des Images
 
-Das Image liegt unter `ghcr.io/open-streamserver/olivetin-image` und lässt sich ohne Anmeldung herunterladen. Es wird für
+Das Image liegt unter `ghcr.io/open-streamserver/olivetin` und lässt sich ohne Anmeldung herunterladen. Es wird für
 `linux/amd64` gebaut.
 
 | Bestandteil | Details |
